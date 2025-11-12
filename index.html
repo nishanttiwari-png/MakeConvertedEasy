@@ -1,213 +1,302 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MakeConvertedEasy</title>
-    <!-- Load Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <style>
-        /* Custom scrollbar for better visibility */
-        textarea::-webkit-scrollbar { width: 8px; }
-        textarea::-webkit-scrollbar-thumb { background-color: #a78bfa; border-radius: 4px; } /* Purple scrollbar */
-        textarea::-webkit-scrollbar-track { background-color: #f3f4f6; }
-    </style>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        'primary-indigo': '#4f46e5',
-                        'primary-dark': '#3730a3',
-                    },
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                    },
-                }
-            }
-        }
-
-        // --- Core Application Logic ---
-        
-        /**
-         * Parses the list of input links and returns an array of clean URLs.
-         */
-        function parseUrls(urlInput) {
-            const urlRegex = /href="([^"]+)"/g;
-            const matches = [...urlInput.matchAll(urlRegex)];
-            return matches.map(match => match[1]);
-        }
-
-        /**
-         * Escapes a string for safe use in a RegExp constructor.
-         */
-        function escapeRegExp(string) {
-            return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); // $& means the whole matched string
-        }
-
-        /**
-         * Replaces all instances of the specified placeholder within href="" with the provided URLs sequentially.
-         */
-        function processHtml() {
-            const sourceHtml = document.getElementById('sourceHtml').value;
-            const urlListInput = document.getElementById('urlList').value;
-            let placeholderToFind = document.getElementById('placeholderToFind').value.trim(); // Get and trim
-            const outputHtmlElement = document.getElementById('outputHtml');
-            const statusElement = document.getElementById('statusMessage');
-            
-            // Reset status and output
-            outputHtmlElement.value = '';
-            statusElement.textContent = '';
-            statusElement.className = 'mt-4 font-medium text-base transition-opacity duration-300';
-
-            // Check only mandatory fields (Source HTML and URL List)
-            if (!sourceHtml || !urlListInput) {
-                statusElement.textContent = '🛑 Please fill in both the Source HTML and URL List.';
-                statusElement.classList.add('text-red-600');
-                return;
-            }
-
-            // Set default placeholder if the input is empty or whitespace
-            if (placeholderToFind === '') {
-                placeholderToFind = '#';
-            }
-            
-            const urls = parseUrls(urlListInput);
-            const escapedPlaceholder = escapeRegExp(placeholderToFind);
-            
-            // Construct dynamic regex to find href="[placeholder]" globally
-            const searchPattern = new RegExp(`href="${escapedPlaceholder}"`, 'g');
-            
-            // Find all instances of the pattern for counting
-            const targetLinks = [...sourceHtml.matchAll(searchPattern)];
-            
-            const totalLinksToReplace = targetLinks.length;
-            const totalUrlsProvided = urls.length;
-            let urlIndex = 0;
-
-            if (totalLinksToReplace === 0) {
-                statusElement.textContent = `ℹ️ No placeholder links (href="${placeholderToFind}") found in the Source HTML.`;
-                statusElement.classList.add('text-blue-600');
-                outputHtmlElement.value = sourceHtml;
-                return;
-            }
-
-            // Perform the sequential replacement
-            const modifiedHtml = sourceHtml.replace(searchPattern, (match) => {
-                if (urlIndex < totalUrlsProvided) {
-                    const replacementUrl = urls[urlIndex];
-                    urlIndex++;
-                    return `href="${replacementUrl}"`;
-                }
-                // If URLs run out, keep the original placeholder for clarity
-                return match;
-            });
-            
-            outputHtmlElement.value = modifiedHtml;
-
-            // Display status based on comparison
-            if (urlIndex === totalLinksToReplace) {
-                statusElement.textContent = `✅ Success! All ${totalLinksToReplace} instances of "href=&quot;${placeholderToFind}&quot;" were replaced.`;
-                statusElement.classList.add('text-green-600');
-            } else if (urlIndex < totalLinksToReplace) {
-                statusElement.textContent = `⚠️ Warning: ${urlIndex} out of ${totalLinksToReplace} links were replaced. The remaining ${totalLinksToReplace - urlIndex} links still point to "${placeholderToFind}".`;
-                statusElement.classList.add('text-orange-600');
-            } else { // Should only occur if urlIndex > totalLinksToReplace
-                statusElement.textContent = `✅ Success! All ${totalLinksToReplace} links were replaced. You provided extra URLs (${totalUrlsProvided}), which were unused.`;
-                statusElement.classList.add('text-green-600');
-            }
-        }
-
-        /**
-         * Copies the content of the Output HTML textarea to the clipboard.
-         */
-        function copyOutput() {
-            const outputHtmlElement = document.getElementById('outputHtml');
-            outputHtmlElement.select();
-            
-            try {
-                document.execCommand('copy');
-                
-                const copyButton = document.getElementById('copyButton');
-                const originalText = copyButton.textContent;
-
-                copyButton.textContent = 'Copied!';
-                copyButton.classList.add('bg-indigo-700');
-                copyButton.classList.remove('bg-indigo-500');
-
-                setTimeout(() => {
-                    copyButton.textContent = originalText;
-                    copyButton.classList.remove('bg-indigo-700');
-                    copyButton.classList.add('bg-indigo-500');
-                }, 1500);
-            } catch (err) {
-                const statusElement = document.getElementById('statusMessage');
-                statusElement.textContent = '❌ Copying failed (Browser restriction). Please copy manually.';
-                statusElement.classList.add('text-red-600');
-            }
-        }
-    </script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>MakeConvertedEasy</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    textarea::-webkit-scrollbar { width: 8px; }
+    textarea::-webkit-scrollbar-thumb { background-color: #a78bfa; border-radius: 4px; }
+    textarea::-webkit-scrollbar-track { background-color: #f3f4f6; }
+  </style>
 </head>
 <body class="bg-gray-100 font-sans p-4 sm:p-8">
+  <div class="max-w-7xl mx-auto">
+    <header class="mb-10 text-center">
+      <h1 class="text-4xl sm:text-5xl font-extrabold text-indigo-700 tracking-tight">Make Converted Links Easy</h1>
+      <p class="text-gray-500 mt-2 text-lg">By Nishant Tiwari</p>
+    </header>
 
-    <div class="max-w-7xl mx-auto">
-        <header class="mb-10 text-center">
-            <h1 class="text-4xl sm:text-5xl font-extrabold text-primary-dark tracking-tight">Make Converted Links Easy</h1>
-            <p class="text-gray-500 mt-2 text-lg">By Nishant Tiwari</p>
-        </header>
+    <!-- SECTION 1: CLEAN ALL LINKS -->
+    <div class="bg-white p-6 sm:p-8 rounded-xl shadow-2xl border border-gray-200 mb-12">
+      <h2 class="text-2xl font-semibold text-gray-800 mb-6 border-b pb-3">1️⃣ Clean All Links (href/src)</h2>
 
-        <!-- Input Grid Container (Elevated Card) -->
-        <div class="bg-white p-6 sm:p-8 rounded-xl shadow-2xl border border-gray-200">
-            <h2 class="text-2xl font-semibold text-gray-800 mb-6 border-b pb-3">Input Data</h2>
-            
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                <!-- Placeholder Input -->
-                <div class="flex flex-col lg:col-span-3">
-                    <label for="placeholderToFind" class="block text-sm font-bold text-gray-700 mb-3">0.Text to Find (Optional: defaults to <code class="bg-yellow-100 px-1 rounded font-mono">#</code>)</label>
-                    <input type="text" id="placeholderToFind" value="#"
-                        class="p-4 border-2 border-gray-300 rounded-xl shadow-md bg-white focus:ring-primary-indigo focus:border-primary-indigo resize-y transition duration-200 font-mono text-lg font-semibold text-center h-16"/>
-                </div>
+      <textarea id="cleanInput" rows="10" placeholder="Paste your raw HTML here..."
+        class="w-full p-4 border-2 border-gray-300 rounded-xl shadow-md bg-white focus:ring-indigo-500 focus:border-indigo-500 resize-y min-h-[200px]"></textarea>
 
-                <!-- Source HTML Input -->
-                <div class="flex flex-col lg:col-span-2">
-                    <label for="sourceHtml" class="block text-sm font-bold text-gray-700 mb-3">1. Source HTML Content</label>
-                    <textarea id="sourceHtml" rows="15" placeholder="Paste the complete HTML structure here..."
-                        class="p-4 border-2 border-gray-300 rounded-xl shadow-md bg-white focus:ring-primary-indigo focus:border-primary-indigo resize-y min-h-[350px] transition duration-200"></textarea>
-                </div>
+      <div class="flex flex-wrap items-center gap-3 mt-6">
+        <button id="cleanBtn"
+          class="px-6 py-3 bg-indigo-600 text-white text-lg font-bold rounded-full shadow-xl hover:bg-indigo-700 transition">
+          Clean HTML
+        </button>
+        <button id="sendCleanToReplaceBtn"
+          class="px-6 py-3 bg-slate-600 text-white text-sm font-semibold rounded-full shadow hover:bg-slate-700 transition">
+          Send cleaned HTML to “Source HTML”
+        </button>
+      </div>
 
-                <!-- URL List Input -->
-                <div class="flex flex-col lg:col-span-1">
-                    <label for="urlList" class="block text-sm font-bold text-gray-700 mb-3">2. Replacement URLs List (Format: <code class="bg-yellow-100 px-1 rounded font-mono">href="URL"</code>)</label>
-                    <textarea id="urlList" rows="15" placeholder="Paste your list of replacement links (one per line, ensure correct format)..."
-                        class="p-4 border-2 border-gray-300 rounded-xl shadow-md bg-white focus:ring-primary-indigo focus:border-primary-indigo resize-y min-h-[350px] transition duration-200"></textarea>
-                </div>
-            </div>
+      <p id="cleanStatus" class="mt-4 font-semibold text-base text-center"></p>
+
+      <!-- CLEANED HTML OUTPUT -->
+      <div class="mt-6">
+        <div class="flex justify-between items-center mb-3">
+          <h3 class="text-xl font-semibold text-gray-800">Cleaned HTML Output</h3>
+          <button id="copyCleanBtn"
+            class="px-4 py-2 bg-indigo-500 text-white text-sm font-semibold rounded-full shadow hover:bg-indigo-600 transition">
+            Copy Output
+          </button>
         </div>
+        <textarea id="cleanOutput" rows="10" readonly placeholder="Cleaned HTML will appear here..."
+          class="w-full p-4 border-2 border-gray-300 bg-gray-50 rounded-xl shadow-inner resize-y min-h-[200px] font-mono text-sm"></textarea>
+      </div>
 
-        <!-- Action Button & Status -->
-        <div class="flex flex-col items-center mt-8">
-            <button onclick="processHtml()"
-                class="w-full sm:w-auto px-10 py-3 bg-primary-indigo text-white text-lg font-bold rounded-full shadow-xl hover:bg-primary-dark transition duration-300 transform hover:scale-[1.02] focus:outline-none focus:ring-4 focus:ring-primary-indigo focus:ring-opacity-50">
-                Process HTML & Replace Links
+      <!-- EXTRACTED LINKS -->
+      <div class="mt-10">
+        <div class="flex justify-between items-center mb-3">
+          <h3 class="text-xl font-semibold text-gray-800">Extracted HREF Links</h3>
+          <div class="space-x-2">
+            <button id="copyLinksBtn"
+              class="px-4 py-2 bg-indigo-500 text-white text-sm font-semibold rounded-full shadow hover:bg-indigo-600 transition">
+              Copy Links
             </button>
-            <p id="statusMessage" class="mt-4 font-semibold text-base transition-opacity duration-300 min-h-[1.5rem]"></p>
+            <button id="downloadLinksBtn"
+              class="px-4 py-2 bg-green-500 text-white text-sm font-semibold rounded-full shadow hover:bg-green-600 transition">
+              Download Links
+            </button>
+          </div>
         </div>
-        
-        <!-- Output Section (Elevated Card) -->
-        <div class="mt-10 bg-white p-6 sm:p-8 rounded-xl shadow-2xl border border-gray-200">
-            <div class="flex justify-between items-center mb-4">
-                <h2 class="text-2xl font-semibold text-gray-800">Final Linked HTML Output</h2>
-                <button id="copyButton" onclick="copyOutput()"
-                    class="px-6 py-2 bg-indigo-500 text-white text-sm font-semibold rounded-full shadow hover:bg-indigo-600 transition duration-150 transform hover:scale-105">
-                    Copy Output
-                </button>
-            </div>
-            
-            <textarea id="outputHtml" rows="15" readonly placeholder="The modified HTML will appear here after processing. Copy it when ready."
-                class="w-full p-4 border-2 border-gray-300 bg-gray-50 rounded-xl shadow-inner focus:outline-none resize-y min-h-[350px] font-mono text-sm"></textarea>
-        </div>
-
+        <textarea id="hrefOutput" rows="8" readonly placeholder="Extracted href links will appear here..."
+          class="w-full p-4 border-2 border-gray-300 bg-gray-50 rounded-xl shadow-inner resize-y min-h-[160px] font-mono text-sm"></textarea>
+      </div>
     </div>
 
+    <!-- SECTION 2: GENERATE RANDOM LINKS -->
+    <div class="bg-white p-6 sm:p-8 rounded-xl shadow-2xl border border-gray-200 mb-12">
+      <h2 class="text-2xl font-semibold text-gray-800 mb-6 border-b pb-3">2️⃣ Generate Random Links</h2>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div class="md:col-span-2">
+          <label class="block text-sm font-bold text-gray-700 mb-2">Your Domain (without protocol)</label>
+          <input id="randDomain" type="text" placeholder="e.g. shopteckproduct.com"
+            class="w-full p-4 border-2 border-gray-300 rounded-xl bg-white focus:ring-indigo-500 focus:border-indigo-500"/>
+          <p class="text-xs text-gray-500 mt-2">We will always use <code>http://</code> + your domain.</p>
+        </div>
+        <div class="flex items-end">
+          <button id="generateRandomBtn"
+            class="w-full md:w-auto px-6 py-3 bg-indigo-600 text-white text-lg font-bold rounded-full shadow-xl hover:bg-indigo-700 transition">
+            Generate Random Links
+          </button>
+        </div>
+      </div>
+
+      <p id="randStatus" class="mt-4 font-semibold text-base text-center"></p>
+
+      <div class="mt-6">
+        <label class="block text-sm font-bold text-gray-700 mb-2">Preview (writes to “Replacement Links” below)</label>
+        <textarea id="randPreview" rows="8" readonly placeholder='Generated links preview...'
+          class="w-full p-4 border-2 border-gray-300 bg-gray-50 rounded-xl shadow-inner resize-y min-h-[160px] font-mono text-sm"></textarea>
+      </div>
+    </div>
+
+    <!-- SECTION 3: REPLACE LINKS -->
+    <div class="bg-white p-6 sm:p-8 rounded-xl shadow-2xl border border-gray-200">
+      <h2 class="text-2xl font-semibold text-gray-800 mb-6 border-b pb-3">3️⃣ Replace Placeholder Links</h2>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div class="flex flex-col lg:col-span-3">
+          <label for="placeholderToFind" class="block text-sm font-bold text-gray-700 mb-3">
+            Placeholder to Find (Default: <code class="bg-yellow-100 px-1 rounded font-mono">#</code>)
+          </label>
+          <input type="text" id="placeholderToFind" value="#"
+            class="p-4 border-2 border-gray-300 rounded-xl shadow-md bg-white focus:ring-indigo-500 focus:border-indigo-500 text-center font-mono font-semibold text-lg h-16" />
+        </div>
+
+        <div class="flex flex-col lg:col-span-2">
+          <label for="sourceHtml" class="block text-sm font-bold text-gray-700 mb-3">Source HTML</label>
+          <textarea id="sourceHtml" rows="12" placeholder="Paste cleaned HTML here or click “Send cleaned HTML to Source HTML” above..."
+            class="p-4 border-2 border-gray-300 rounded-xl shadow-md bg-white focus:ring-indigo-500 focus:border-indigo-500 resize-y min-h-[250px]"></textarea>
+        </div>
+
+        <div class="flex flex-col lg:col-span-1">
+          <label for="urlList" class="block text-sm font-bold text-gray-700 mb-3">
+            Replacement Links (Format: <code>href="URL"</code>)
+          </label>
+          <textarea id="urlList" rows="12" placeholder='One per line, e.g. href="http://yourdomain.com/RandomString/convo"'
+            class="p-4 border-2 border-gray-300 rounded-xl shadow-md bg-white focus:ring-indigo-500 focus:border-indigo-500 resize-y min-h-[250px]"></textarea>
+        </div>
+      </div>
+
+      <div class="flex flex-col items-center mt-8">
+        <button id="replaceBtn"
+          class="w-full sm:w-auto px-10 py-3 bg-indigo-600 text-white text-lg font-bold rounded-full shadow-xl hover:bg-indigo-700 transition">
+          Replace Links
+        </button>
+        <p id="statusMessage" class="mt-4 font-semibold text-base text-center"></p>
+      </div>
+
+      <div class="mt-10">
+        <div class="flex justify-between items-center mb-3">
+          <h3 class="text-xl font-semibold text-gray-800">Final Output</h3>
+          <button id="copyButton"
+            class="px-6 py-2 bg-indigo-500 text-white text-sm font-semibold rounded-full shadow hover:bg-indigo-600 transition">
+            Copy Output
+          </button>
+        </div>
+        <textarea id="outputHtml" rows="12" readonly placeholder="Replaced HTML will appear here..."
+          class="w-full p-4 border-2 border-gray-300 bg-gray-50 rounded-xl shadow-inner resize-y min-h-[250px] font-mono text-sm"></textarea>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ========== SECTION 1: CLEAN ==========
+    const cleanBtn = document.getElementById("cleanBtn");
+    const sendCleanBtn = document.getElementById("sendCleanToReplaceBtn");
+    const cleanStatus = document.getElementById("cleanStatus");
+
+    cleanBtn.addEventListener("click", () => {
+      const input = document.getElementById("cleanInput").value;
+      const cleanOutput = document.getElementById("cleanOutput");
+      const hrefOutput = document.getElementById("hrefOutput");
+
+      if (!input.trim()) {
+        cleanStatus.textContent = "🛑 Please paste some HTML to clean.";
+        cleanStatus.className = "text-red-600 font-semibold text-center";
+        cleanOutput.value = "";
+        hrefOutput.value = "";
+        return;
+      }
+
+      let hrefCount = 0, srcCount = 0;
+      const hrefLinks = [];
+      const hrefRegex = /href="([^"]*)"/g;
+      let match;
+      while ((match = hrefRegex.exec(input)) !== null) hrefLinks.push(match[1]);
+
+      // Replace href/src
+      let cleaned = input
+        .replace(/href="[^"]*"/g, () => { hrefCount++; return 'href="#"'; })
+        .replace(/src="[^"]*"/g, () => { srcCount++; return 'src=""'; });
+
+      cleanOutput.value = cleaned;
+      hrefOutput.value = hrefLinks.join("\n");
+      cleanStatus.innerHTML = `✅ Cleaned Successfully<br>
+        <b>${hrefCount}</b> href → <code>href="#"</code><br>
+        <b>${srcCount}</b> src → <code>src=""</code><br>
+        <b>${hrefLinks.length}</b> href links extracted.`;
+      cleanStatus.className = "text-green-600 font-semibold text-center mt-3";
+    });
+
+    document.getElementById("copyCleanBtn").onclick = () =>
+      navigator.clipboard.writeText(document.getElementById("cleanOutput").value);
+
+    document.getElementById("copyLinksBtn").onclick = () =>
+      navigator.clipboard.writeText(document.getElementById("hrefOutput").value);
+
+    document.getElementById("downloadLinksBtn").onclick = () => {
+      const v = document.getElementById("hrefOutput").value;
+      if (!v.trim()) return alert("No links to download!");
+      const blob = new Blob([v], { type: "text/plain" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "href-links.txt";
+      a.click();
+      URL.revokeObjectURL(a.href);
+    };
+
+    sendCleanBtn.onclick = () => {
+      const cleaned = document.getElementById("cleanOutput").value;
+      if (!cleaned.trim()) return alert("Nothing to send. Please clean your HTML first.");
+      document.getElementById("sourceHtml").value = cleaned;
+      window.scrollTo({ top: document.getElementById("sourceHtml").offsetTop - 80, behavior: "smooth" });
+    };
+
+    // ========== SECTION 2: GENERATE RANDOM LINKS ==========
+    const randChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+    const randomLen20to25 = () => {
+      const len = 20 + Math.floor(Math.random() * 6);
+      return Array.from({length: len}, () => randChars[Math.floor(Math.random() * randChars.length)]).join("");
+    };
+
+    const countPlaceholdersInSource = () => {
+      const placeholder = document.getElementById("placeholderToFind").value.trim() || "#";
+      const html = document.getElementById("sourceHtml").value;
+      const regex = new RegExp(`href="${placeholder.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`, "g");
+      return (html.match(regex) || []).length;
+    };
+
+    document.getElementById("generateRandomBtn").onclick = () => {
+      const domain = document.getElementById("randDomain").value.trim();
+      const randPreview = document.getElementById("randPreview");
+      const urlList = document.getElementById("urlList");
+      const randStatus = document.getElementById("randStatus");
+
+      if (!domain) {
+        randStatus.textContent = "🛑 Please enter a domain.";
+        randStatus.className = "text-red-600 font-semibold text-center";
+        return;
+      }
+
+      const needed = countPlaceholdersInSource();
+      if (!needed) {
+        randStatus.textContent = "ℹ️ No placeholder links found.";
+        randStatus.className = "text-blue-600 font-semibold text-center";
+        return;
+      }
+
+      const lines = Array.from({length: needed}, () => `href="http://${domain}/${randomLen20to25()}/convo"`);
+      const out = lines.join("\n");
+      randPreview.value = out;
+      urlList.value = out;
+      randStatus.textContent = `✅ Generated ${needed} links for domain: http://${domain}`;
+      randStatus.className = "text-green-600 font-semibold text-center";
+    };
+
+    // ========== SECTION 3: REPLACE ==========
+    const parseUrls = input => [...input.matchAll(/href="([^"]+)"/g)].map(m => m[1]);
+
+    document.getElementById("replaceBtn").onclick = () => {
+      const sourceHtml = document.getElementById("sourceHtml").value;
+      const urlListInput = document.getElementById("urlList").value;
+      let placeholder = document.getElementById("placeholderToFind").value.trim() || "#";
+      const output = document.getElementById("outputHtml");
+      const status = document.getElementById("statusMessage");
+
+      output.value = "";
+      status.textContent = "";
+
+      if (!sourceHtml || !urlListInput) {
+        status.textContent = "🛑 Please fill in both Source HTML and Replacement Links.";
+        status.className = "text-red-600 font-semibold text-center";
+        return;
+      }
+
+      const urls = parseUrls(urlListInput);
+      const regex = new RegExp(`href="${placeholder.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`, "g");
+      const occurrences = [...sourceHtml.matchAll(regex)].length;
+
+      if (!occurrences) {
+        status.textContent = `ℹ️ No placeholder links found (href="${placeholder}").`;
+        status.className = "text-blue-600 font-semibold text-center";
+        output.value = sourceHtml;
+        return;
+      }
+
+      let i = 0;
+      const replaced = sourceHtml.replace(regex, () => `href="${urls[i++] || placeholder}"`);
+      output.value = replaced;
+
+      status.textContent = (i === occurrences)
+        ? `✅ Replaced all ${occurrences} links successfully.`
+        : `⚠️ Replaced ${i} of ${occurrences}. You may need ${occurrences - i} more links.`;
+      status.className = (i === occurrences)
+        ? "text-green-600 font-semibold text-center"
+        : "text-orange-600 font-semibold text-center";
+    };
+
+    document.getElementById("copyButton").onclick = () =>
+      navigator.clipboard.writeText(document.getElementById("outputHtml").value);
+  </script>
 </body>
 </html>
