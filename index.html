@@ -9,6 +9,10 @@
     textarea::-webkit-scrollbar { width: 8px; }
     textarea::-webkit-scrollbar-thumb { background-color: #a78bfa; border-radius: 4px; }
     textarea::-webkit-scrollbar-track { background-color: #f3f4f6; }
+    .flash-success {
+      background-color: #22c55e !important;
+      transition: background-color 0.4s ease;
+    }
   </style>
 </head>
 <body class="bg-gray-100 font-sans p-4 sm:p-8">
@@ -78,7 +82,7 @@
       <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div class="md:col-span-2">
           <label class="block text-sm font-bold text-gray-700 mb-2">Your Domain (without protocol)</label>
-          <input id="randDomain" type="text" placeholder="e.g. shopteckproduct.com"
+          <input id="randDomain" type="text" placeholder="e.g. wikipedia.org"
             class="w-full p-4 border-2 border-gray-300 rounded-xl bg-white focus:ring-indigo-500 focus:border-indigo-500"/>
           <p class="text-xs text-gray-500 mt-2">We will always use <code>http://</code> + your domain.</p>
         </div>
@@ -96,6 +100,13 @@
         <label class="block text-sm font-bold text-gray-700 mb-2">Preview (writes to “Replacement Links” below)</label>
         <textarea id="randPreview" rows="8" readonly placeholder='Generated links preview...'
           class="w-full p-4 border-2 border-gray-300 bg-gray-50 rounded-xl shadow-inner resize-y min-h-[160px] font-mono text-sm"></textarea>
+
+        <div class="flex justify-end mt-4">
+          <button id="copyRandomPartsBtn"
+            class="px-4 py-2 bg-slate-600 text-white text-sm font-semibold rounded-full shadow hover:bg-slate-700 transition">
+            Copy Random Parts (with /)
+          </button>
+        </div>
       </div>
     </div>
 
@@ -168,13 +179,18 @@
         return;
       }
 
+      const decodeHtml = (str) => {
+        const txt = document.createElement("textarea");
+        txt.innerHTML = str;
+        return txt.value;
+      };
+
       let hrefCount = 0, srcCount = 0;
       const hrefLinks = [];
       const hrefRegex = /href="([^"]*)"/g;
       let match;
-      while ((match = hrefRegex.exec(input)) !== null) hrefLinks.push(match[1]);
+      while ((match = hrefRegex.exec(input)) !== null) hrefLinks.push(decodeHtml(match[1]));
 
-      // Replace href/src
       let cleaned = input
         .replace(/href="[^"]*"/g, () => { hrefCount++; return 'href="#"'; })
         .replace(/src="[^"]*"/g, () => { srcCount++; return 'src=""'; });
@@ -214,6 +230,13 @@
 
     // ========== SECTION 2: GENERATE RANDOM LINKS ==========
     const randChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+    const getDateTag = () => {
+      const now = new Date();
+      const day = String(now.getDate()).padStart(2, "0");
+      const month = now.toLocaleString("en", { month: "short" }).toLowerCase();
+      return `${day}${month}`;
+    };
+
     const randomLen20to25 = () => {
       const len = 20 + Math.floor(Math.random() * 6);
       return Array.from({length: len}, () => randChars[Math.floor(Math.random() * randChars.length)]).join("");
@@ -222,7 +245,7 @@
     const countPlaceholdersInSource = () => {
       const placeholder = document.getElementById("placeholderToFind").value.trim() || "#";
       const html = document.getElementById("sourceHtml").value;
-      const regex = new RegExp(`href="${placeholder.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`, "g");
+      const regex = new RegExp(`href="${placeholder.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&')}"`, "g");
       return (html.match(regex) || []).length;
     };
 
@@ -245,12 +268,29 @@
         return;
       }
 
-      const lines = Array.from({length: needed}, () => `href="http://${domain}/${randomLen20to25()}/convo"`);
+      const dateTag = getDateTag();
+      const lines = Array.from({length: needed}, () => `href="http://${domain}/${randomLen20to25()}${dateTag}/convo"`);
       const out = lines.join("\n");
       randPreview.value = out;
       urlList.value = out;
       randStatus.textContent = `✅ Generated ${needed} links for domain: http://${domain}`;
       randStatus.className = "text-green-600 font-semibold text-center";
+    };
+
+    // 🟢 Copy Random Parts (with / and date)
+    const copyRandomBtn = document.getElementById("copyRandomPartsBtn");
+    copyRandomBtn.onclick = () => {
+      const v = document.getElementById("randPreview").value.trim();
+      if (!v) return alert("No generated links found. Click 'Generate Random Links' first.");
+      const randomParts = Array.from(v.matchAll(/href="http:\/\/[^/]+(\/[^/]+\/)[^"]+"/g)).map(m => m[1]).join("\n");
+      if (!randomParts) return alert("No random parts found.");
+      navigator.clipboard.writeText(randomParts);
+      copyRandomBtn.classList.add("flash-success");
+      copyRandomBtn.textContent = "✅ Copied!";
+      setTimeout(() => {
+        copyRandomBtn.classList.remove("flash-success");
+        copyRandomBtn.textContent = "Copy Random Parts (with /)";
+      }, 1500);
     };
 
     // ========== SECTION 3: REPLACE ==========
@@ -267,13 +307,13 @@
       status.textContent = "";
 
       if (!sourceHtml || !urlListInput) {
-        status.textContent = "🛑 Please fill in both Source HTML and Replacement Links.";
+        status.textContent = "🛑 Please fill both Source HTML and Replacement Links.";
         status.className = "text-red-600 font-semibold text-center";
         return;
       }
 
       const urls = parseUrls(urlListInput);
-      const regex = new RegExp(`href="${placeholder.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`, "g");
+      const regex = new RegExp(`href="${placeholder.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&')}"`, "g");
       const occurrences = [...sourceHtml.matchAll(regex)].length;
 
       if (!occurrences) {
@@ -286,10 +326,9 @@
       let i = 0;
       const replaced = sourceHtml.replace(regex, () => `href="${urls[i++] || placeholder}"`);
       output.value = replaced;
-
       status.textContent = (i === occurrences)
         ? `✅ Replaced all ${occurrences} links successfully.`
-        : `⚠️ Replaced ${i} of ${occurrences}. You may need ${occurrences - i} more links.`;
+        : `⚠️ Replaced ${i} of ${occurrences}. Need ${occurrences - i} more links.`;
       status.className = (i === occurrences)
         ? "text-green-600 font-semibold text-center"
         : "text-orange-600 font-semibold text-center";
